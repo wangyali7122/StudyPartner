@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateInput, trimHistory, buildMessages, parseHistory, MAX_INPUT } from "../src/memory.js";
+
+const pair = (n) => [{ role: "user", content: "q".repeat(n) }, { role: "assistant", content: "a".repeat(n) }];
+
+test("rejects empty and over-long input", () => {
+  assert.equal(validateInput("   ").ok, false);
+  assert.equal(validateInput("x".repeat(MAX_INPUT)).ok, true);
+  assert.equal(validateInput("x".repeat(MAX_INPUT + 1)).ok, false);
+});
+test("trimming keeps newest whole pairs", () => {
+  const h = [...pair(40), ...pair(40)];
+  assert.equal(trimHistory(h, 20).length, 2);
+  assert.equal(trimHistory(h, 40).length, 4);
+  assert.equal(trimHistory(h, 1).length, 0);
+  assert.equal(trimHistory([]).length, 0);
+});
+test("pins the topic once old turns are dropped", () => {
+  const m = buildMessages([...pair(5000), ...pair(10)], "next");
+  assert.match(m[0].content, /started with/);
+  assert.equal(m.at(-1).content, "next");
+});
+test("damaged storage is ignored", () => {
+  for (const bad of [null, "{", "{}", "[null,null]", '[{"role":"user","content":"x"}]'])
+    assert.deepEqual(parseHistory(bad), []);
+});
